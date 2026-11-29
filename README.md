@@ -115,6 +115,9 @@ All scientific facts in `src/content` are manually curated against these referen
 
 Early prototype; the pathway model is a teaching simplification, not a quantitative simulation. The production build succeeds, but there are no automated tests yet (the simulation layer is written as pure functions so tests can be added without touching the 3D scene). Built as a vertical slice to prove the spatial-zoom + rules-engine + structured-content product concept end to end. See `CLAUDE.md` for design intent.
 
-## License
+## Licence
 
-MIT
+The source code and the pathway content written for this project are released under the [MIT License](LICENSE).
+
+- The pathway content in `src/content/pathways/` is an original teaching summary; the textbooks it draws on are listed in each file's `sourceNotes`.
+- `public/favicon.svg` and `public/icons.svg` come from the Vite project template. Third-party logos in them remain the property of their owners and are not covered by this licence.
