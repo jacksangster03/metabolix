@@ -2,14 +2,15 @@ import { useAppStore } from "../../store/appStore";
 import type { Level, MetabolicState, OxygenLevel } from "../../types/metabolism";
 
 const presetButtons: {
-  id: "fed" | "fasted" | "exercise" | "hypoxia" | "starvation";
+  id: "fed" | "postabsorptive" | "fasted" | "starvation" | "exercise" | "hypoxia";
   label: string;
 }[] = [
   { id: "fed", label: "Fed" },
+  { id: "postabsorptive", label: "Postabsorptive" },
   { id: "fasted", label: "Fasted" },
+  { id: "starvation", label: "Starvation" },
   { id: "exercise", label: "Exercise" },
   { id: "hypoxia", label: "Hypoxia" },
-  { id: "starvation", label: "Starvation" },
 ];
 
 const levelKeys: { key: keyof MetabolicState; label: string; opts: (Level | OxygenLevel)[] }[] = [
@@ -19,6 +20,7 @@ const levelKeys: { key: keyof MetabolicState; label: string; opts: (Level | Oxyg
   { key: "amp", label: "AMP", opts: ["low", "normal", "high"] },
   { key: "citrate", label: "Citrate", opts: ["low", "normal", "high"] },
   { key: "oxygen", label: "Oxygen", opts: ["low", "normal"] },
+  { key: "glycogen", label: "Glycogen", opts: ["low", "normal", "high"] },
 ];
 
 export function StateControls() {

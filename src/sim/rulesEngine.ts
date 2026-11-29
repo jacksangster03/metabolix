@@ -5,8 +5,21 @@ import type {
 } from "../types/metabolism";
 
 /**
- * Pure rules engine: maps a MetabolicState to PathwayStatus and a causal explanation.
- * No React, no DOM. Add rules here as more pathways are introduced.
+ * Pure rules engine for a single hepatocyte: maps a MetabolicState to
+ * PathwayStatus and a causal explanation. No React, no DOM.
+ *
+ * This is a categorical teaching model, not a kinetic simulation. The
+ * biological basis, simplifications and references are documented in
+ * docs/SCIENTIFIC_MODEL.md; keep the two in step.
+ *
+ * Precedence, from strongest to weakest:
+ *   1. Oxygen and energy limits (low O2, low ATP) cap oxidative and
+ *      ATP-consuming pathways regardless of hormones.
+ *   2. Insulin dominance (insulin high) suppresses glycogenolysis,
+ *      gluconeogenesis and ketogenesis, and promotes glycogen synthesis.
+ *   3. Fasting drive (glucagon high, or fasted with insulin not high)
+ *      activates glucose output and fatty acid oxidation.
+ *   4. Substrate availability (hepatic glycogen) limits glycogenolysis.
  */
 export function computePathwayStatus(state: MetabolicState): {
   status: PathwayStatus;
@@ -15,7 +28,6 @@ export function computePathwayStatus(state: MetabolicState): {
   const explanation: ExplanationStep[] = [];
 
   const status: PathwayStatus = {
-    // Fatty acid synthesis
     glycolysis: "baseline",
     pdh: "baseline",
     tca: "baseline",
@@ -24,25 +36,29 @@ export function computePathwayStatus(state: MetabolicState): {
     fattyAcidSynthesis: "baseline",
     cpt1: "baseline",
     betaOxidation: "baseline",
-    // Gluconeogenesis
     gluconeogenesis: "baseline",
     pyruvateCarboxylase: "baseline",
     pepck: "baseline",
     fructose16Bisphosphatase: "baseline",
     glucose6Phosphatase: "baseline",
-    // Glycogenolysis
     glycogenolysis: "baseline",
     glycogenPhosphorylase: "baseline",
-    // Ketogenesis
+    glycogenSynthesis: "baseline",
     ketogenesis: "baseline",
     hmgCoaSynthase: "baseline",
   };
 
-  // --- Fed-state / insulin: activate lipogenesis, suppress fasting pathways ---
-  if (state.insulin === "high" || state.feedingState === "fed") {
+  const insulinDominant = state.insulin === "high";
+  const fastingDrive =
+    !insulinDominant &&
+    (state.glucagon === "high" || state.feedingState === "fasted");
+  const energyLimited = state.atp === "low" || state.oxygen === "low";
+
+  // --- Insulin dominance (fed state) ---
+  if (insulinDominant) {
     status.glycolysis = "active";
     status.pdh = "active";
-    // Suppress fasting pathways
+    status.glycogenSynthesis = "active";
     status.gluconeogenesis = "suppressed";
     status.pepck = "inactive";
     status.fructose16Bisphosphatase = "suppressed";
@@ -52,31 +68,54 @@ export function computePathwayStatus(state: MetabolicState): {
     status.ketogenesis = "suppressed";
     status.hmgCoaSynthase = "inactive";
     explanation.push({
-      cause: "Insulin is high in the fed state",
+      cause: "Insulin is high",
       effect:
-        "Glycolysis and PDH are activated. Akt phosphorylates FOXO1, excluding it from the nucleus and repressing PEPCK and G6Pase gene expression. Fructose-2,6-bisphosphate rises, blocking FBPase-1. PP1 activation dephosphorylates and inactivates glycogen phosphorylase. Gluconeogenesis, glycogenolysis, and ketogenesis are suppressed.",
+        "Glucokinase and PFK-2 activity rise, so fructose-2,6-bisphosphate increases: glycolysis is stimulated and FBPase-1 is inhibited. Akt phosphorylates FOXO1, repressing PEPCK and G6Pase transcription. Akt inhibits GSK-3 and PP1 dephosphorylates glycogen synthase (activating it) and glycogen phosphorylase (inactivating it). Glycogen synthesis runs; gluconeogenesis, glycogenolysis and ketogenesis are suppressed.",
+    });
+  } else if (state.feedingState === "fed") {
+    status.glycolysis = "active";
+    explanation.push({
+      cause: "Fed state with insulin not elevated",
+      effect:
+        "Portal glucose supports hepatic glycolysis, but without high insulin the fed-state switches (glycogen synthesis, suppression of glucose output) are not strongly engaged.",
     });
   }
 
-  // --- Fasted state / glucagon: suppress lipogenesis, activate glucose-producing and oxidative pathways ---
-  if (state.glucagon === "high" || state.feedingState === "fasted") {
+  // --- Fasting drive: glucagon high, or fasted without high insulin ---
+  if (fastingDrive) {
+    const strong = state.glucagon === "high";
     status.glycolysis = "suppressed";
     status.fattyAcidSynthesis = "suppressed";
     status.acc = "inactive";
-    // Activate gluconeogenesis
-    status.gluconeogenesis = "active";
+    status.glycogenSynthesis = "suppressed";
+    status.gluconeogenesis = strong ? "active" : "elevated";
     status.pyruvateCarboxylase = "active";
-    status.pepck = "active";
+    status.pepck = strong ? "active" : "elevated";
     status.fructose16Bisphosphatase = "active";
     status.glucose6Phosphatase = "active";
-    // Activate glycogenolysis
-    status.glycogenolysis = "active";
-    status.glycogenPhosphorylase = "active";
     explanation.push({
-      cause: "Glucagon is high in the fasted state",
+      cause: strong ? "Glucagon is high" : "Fasted state with insulin falling",
       effect:
-        "cAMP rises via adenylyl cyclase. PKA induces PEPCK gene expression (via CREB) and lowers fructose-2,6-bisphosphate (via FBPase-2 domain activation), relieving FBPase-1 inhibition and activating gluconeogenesis. PKA also activates phosphorylase kinase, which phosphorylates glycogen phosphorylase b to the active a form, driving glycogenolysis. ACC is phosphorylated and inactivated, blocking fatty acid synthesis.",
+        "cAMP and PKA rise: PKA phosphorylates PFK-2/FBPase-2, lowering fructose-2,6-bisphosphate and relieving FBPase-1; CREB induces PEPCK and G6Pase. PKA phosphorylates and inactivates ACC and glycogen synthase. Glucose output from gluconeogenesis rises.",
     });
+
+    if (state.glycogen === "low") {
+      status.glycogenolysis = "low";
+      status.glycogenPhosphorylase = "active";
+      explanation.push({
+        cause: "Hepatic glycogen is depleted",
+        effect:
+          "Glycogen phosphorylase is still phosphorylated (active), but little substrate remains, so glycogenolysis contributes little. Hepatic glucose output now depends on gluconeogenesis, as in prolonged fasting (beyond roughly 24 to 48 hours).",
+      });
+    } else {
+      status.glycogenolysis = "active";
+      status.glycogenPhosphorylase = "active";
+      explanation.push({
+        cause: "Glycogen is available during fasting",
+        effect:
+          "Phosphorylase kinase converts glycogen phosphorylase b to the active a form, and inhibitor-1 blocks PP1, so glycogenolysis supplies glucose alongside gluconeogenesis.",
+      });
+    }
   }
 
   // --- High ATP: citrate accumulation, slows TCA ---
@@ -90,8 +129,8 @@ export function computePathwayStatus(state: MetabolicState): {
     });
   }
 
-  // --- High citrate: activates ACC (only if not in fasted/glucagon state) ---
-  if (state.citrate === "high" && state.glucagon !== "high") {
+  // --- High citrate: activates ACC (not during fasting drive) ---
+  if (state.citrate === "high" && !fastingDrive) {
     status.acc = "active";
     status.fattyAcidSynthesis = "active";
     explanation.push({
@@ -112,20 +151,42 @@ export function computePathwayStatus(state: MetabolicState): {
     });
   }
 
-  // --- High AMP (low energy charge): AMPK activates beta-oxidation ---
-  if (state.amp === "high") {
-    status.acc = "inactive";
-    status.fattyAcidSynthesis = "suppressed";
-    status.betaOxidation = "active";
+  // --- Fatty acid oxidation under fasting drive (malonyl-CoA falls) ---
+  if (fastingDrive && status.fattyAcidSynthesis !== "active") {
     status.cpt1 = "active";
+    status.betaOxidation = "active";
     explanation.push({
-      cause: "AMP is high (low energy charge)",
+      cause: "ACC is inactive during fasting",
       effect:
-        "AMPK is activated: ACC is phosphorylated on Ser79/Ser221 and inactivated. Malonyl-CoA falls, CPT-I is de-repressed, and beta-oxidation is favoured. AMPK also promotes glucose uptake and inhibits anabolic pathways.",
+        "Malonyl-CoA falls, CPT-I is de-repressed and fatty acids released by adipose lipolysis are oxidised. Beta-oxidation supplies the ATP and NADH that gluconeogenesis needs.",
     });
   }
 
-  // --- Low oxygen: limits oxidative metabolism ---
+  // --- High AMP: AMPK (hepatocyte) and allosteric FBPase-1 inhibition ---
+  if (state.amp === "high") {
+    status.acc = "inactive";
+    status.fattyAcidSynthesis = "suppressed";
+    status.cpt1 = "active";
+    status.betaOxidation = "active";
+    explanation.push({
+      cause: "AMP is high (low hepatic energy charge)",
+      effect:
+        "AMPK phosphorylates ACC1 and ACC2 at their AMPK sites (for example ACC1 Ser79) and inactivates them, so malonyl-CoA falls and CPT-I is de-repressed. AMPK also inhibits lipogenesis. (Glucose uptake through GLUT4 is a muscle response, not a hepatocyte one.)",
+    });
+    if (
+      status.fructose16Bisphosphatase === "active" ||
+      status.fructose16Bisphosphatase === "elevated"
+    ) {
+      status.fructose16Bisphosphatase = "limited";
+      explanation.push({
+        cause: "AMP allosterically inhibits FBPase-1",
+        effect:
+          "AMP and fructose-2,6-bisphosphate inhibit FBPase-1 synergistically. Under glucagon, fructose-2,6-bisphosphate is low, which removes the larger brake, so FBPase-1 is shown as limited rather than off.",
+      });
+    }
+  }
+
+  // --- Energy and oxygen limits on ATP-consuming and oxidative pathways ---
   if (state.oxygen === "low") {
     status.tca = "limited";
     status.betaOxidation = "suppressed";
@@ -136,31 +197,37 @@ export function computePathwayStatus(state: MetabolicState): {
         "Electron transport chain is limited; pyruvate is shunted to lactate, TCA and beta-oxidation slow down",
     });
   }
-
-  // --- Ketogenesis: requires active beta-oxidation and a fasting or energy-depleted state.
-  //     Mechanistic basis: active beta-oxidation raises acetyl-CoA; concurrent gluconeogenesis
-  //     depletes OAA, preventing acetyl-CoA from entering the TCA via citrate synthase.
-  //     HMGCS2 is relieved of succinyl-CoA inhibition as TCA flux falls. ---
   if (
-    status.betaOxidation === "active" &&
-    (state.feedingState === "fasted" || state.atp === "low")
+    energyLimited &&
+    (status.gluconeogenesis === "active" || status.gluconeogenesis === "elevated")
   ) {
-    status.ketogenesis = "active";
-    status.hmgCoaSynthase = "active";
+    status.gluconeogenesis = "limited";
     explanation.push({
-      cause:
-        "Beta-oxidation is active and OAA is depleted by concurrent gluconeogenesis",
+      cause: "Hepatic ATP supply is limited",
       effect:
-        "Acetyl-CoA accumulates because citrate synthase cannot run without OAA. HMGCS2 (rate-limiting, mitochondrial) is relieved of succinyl-CoA inhibition as TCA flux falls. HMG-CoA lyase releases acetoacetate; beta-hydroxybutyrate dehydrogenase reduces it to beta-hydroxybutyrate (driven by high NADH from beta-oxidation). Ketone bodies are exported as fuel for brain, heart, and renal cortex.",
+        "Making one glucose from two pyruvate costs 4 ATP and 2 GTP. With low ATP or low oxygen, gluconeogenic flux is limited despite hormonal drive.",
     });
   }
 
-  return { status, explanation };
-}
-
-export function summariseExplanation(steps: ExplanationStep[]): string {
-  if (steps.length === 0) {
-    return "All pathway nodes are at baseline. Adjust the metabolic state to drive flux.";
+  // --- Ketogenesis: beta-oxidation flux, low insulin, fasting hormones ---
+  if (
+    status.betaOxidation === "active" &&
+    state.insulin === "low" &&
+    fastingDrive
+  ) {
+    const prolonged = state.glycogen === "low";
+    status.ketogenesis = prolonged ? "high" : "elevated";
+    status.hmgCoaSynthase = "active";
+    explanation.push({
+      cause: prolonged
+        ? "Prolonged fasting: low insulin, high fatty acid oxidation, glycogen depleted"
+        : "Fasting: low insulin and active fatty acid oxidation",
+      effect:
+        "Acetyl-CoA from beta-oxidation exceeds TCA capacity because oxaloacetate is drawn into gluconeogenesis. Low insulin and high glucagon raise HMGCS2 expression (PPARalpha and FOXA2) and activity, and acetoacetate and beta-hydroxybutyrate are exported for brain, heart and kidney. Ketogenesis rises further as fasting is prolonged.",
+    });
+  } else if (state.insulin === "normal") {
+    status.ketogenesis = "low";
   }
-  return steps.map((s) => `${s.cause} → ${s.effect}.`).join(" ");
+
+  return { status, explanation };
 }

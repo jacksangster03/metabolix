@@ -78,7 +78,7 @@ metabolix/
 Metabolix separates three layers cleanly:
 
 1. **3D scene** (`src/scene`): pure rendering. No biology lives here.
-2. **Simulation** (`src/sim`): pure functions that map a `MetabolicState` to a `PathwayStatus` and a list of `ExplanationStep`s. Easily unit-testable.
+2. **Simulation** (`src/sim`): pure functions that map a `MetabolicState` to a `PathwayStatus` and a list of `ExplanationStep`s. Specified in `docs/SCIENTIFIC_MODEL.md` and covered by `npm test` (Vitest).
 3. **Content** (`src/content`): pathway facts as JSON, including metabolites, enzymes, reactions, regulation rules, teaching sequence, clinical links, and source notes.
 
 The Zustand store in `src/store/appStore.ts` glues scene mode and metabolic state to the UI. Adding a pathway means adding a JSON file and extending `rulesEngine.ts`, not editing components.

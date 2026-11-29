@@ -106,7 +106,7 @@
       "trigger": "amp high",
       "effect": "activate",
       "target": "rx_gp",
-      "mechanism": "AMP allosterically activates GPb (the unphosphorylated, normally less active form) by binding to the allosteric site, inducing a conformational change toward the active R-state. This provides a hormonal-independent, energy-sensing activation of glycogenolysis when the cell is depleted of ATP (e.g., during intense muscle contraction). In liver, this effect is less dominant than the glucagon/PKA cascade."
+      "mechanism": "Tissue-specific: AMP allosterically activates glycogen phosphorylase b in muscle (PYGM), linking glycogenolysis to contraction. The liver isoform (PYGL) is not significantly activated by AMP; hepatic phosphorylase responds mainly to glucagon and adrenaline (phosphorylation) and is inhibited by glucose."
     },
     {
       "id": "r4",
@@ -130,7 +130,7 @@
     "Phosphorylase kinase phosphorylates glycogen phosphorylase b (GPb) → GPa (active). GPa cleaves alpha-1,4 bonds from non-reducing ends, releasing glucose-1-phosphate.",
     "Because phosphorylase cannot cleave within 4 residues of a branch point, debranching enzyme transfers the trisaccharide stub and hydrolyses the remaining alpha-1,6-linked glucose, releasing free glucose directly.",
     "Phosphoglucomutase isomerises G1P to G6P. In the liver (but not muscle), glucose-6-phosphatase in the ER membrane dephosphorylates G6P to free glucose, which exits via GLUT2.",
-    "Hepatic glycogen is typically depleted within 12-16 h of fasting, after which gluconeogenesis becomes the sole source of hepatic glucose output."
+    "Hepatic glycogen falls steadily during fasting. 13C-NMR studies in humans show glycogenolysis still supplying a substantial share of glucose output at about 22 h, with stores largely depleted by about 48 h; from then on gluconeogenesis supplies almost all hepatic glucose output (Rothman et al., Science 1991)."
   ],
   "clinicalLinks": [
     "McArdle disease (GSD type V): muscle glycogen phosphorylase deficiency. Painful muscle cramps and myoglobinuria on exercise. Hepatic phosphorylase is normal so fasting blood glucose is maintained. Illustrates that muscle phosphorylase is a different isoenzyme (PYGM vs PYGL).",
