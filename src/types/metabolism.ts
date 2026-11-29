@@ -10,6 +10,8 @@ export interface MetabolicState {
   amp: Level;
   citrate: Level;
   oxygen: OxygenLevel;
+  /** Hepatic glycogen store; "low" stands for depletion in prolonged fasting. */
+  glycogen: Level;
 }
 
 export type ActivityStatus =
@@ -42,6 +44,7 @@ export interface PathwayStatus {
   // Glycogenolysis (v0.2)
   glycogenolysis: ActivityStatus;
   glycogenPhosphorylase: ActivityStatus;
+  glycogenSynthesis: ActivityStatus;
   // Ketogenesis (v0.2)
   ketogenesis: ActivityStatus;
   hmgCoaSynthase: ActivityStatus;
